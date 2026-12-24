@@ -414,22 +414,46 @@ st.caption(
 )
 
 # ==========================================
-# 6. SAVINGS & INVESTMENT FORECAST
+# 6. LONG-TERM FINANCIAL FORECAST
 # ==========================================
 
 import altair as alt
 
 st.divider()
 
-st.header("📈 6. Your 12-Month Financial Forecast")
+st.header("📈 6. Long-Term Financial Forecast")
 
 st.write(
-    "See how your savings and investments could grow "
-    "over the next 12 months."
+    "Explore how your savings and investments "
+    "could grow over time."
 )
 
 # ------------------------------------------
-# ACCOUNT INFORMATION
+# FORECAST PERIOD
+# ------------------------------------------
+
+st.subheader("📅 Forecast Settings")
+
+forecast_years = st.slider(
+    "How many years would you like to forecast?",
+    min_value=1,
+    max_value=40,
+    value=10,
+    step=1
+)
+
+total_months = forecast_years * 12
+
+st.info(
+    f"Showing a {forecast_years}-year forecast "
+    f"({total_months} months)."
+)
+
+st.divider()
+
+
+# ------------------------------------------
+# ACCOUNT INPUTS
 # ------------------------------------------
 
 col1, col2 = st.columns(2)
@@ -441,7 +465,7 @@ with col1:
     current_savings = st.number_input(
         "Current Savings Balance ($)",
         min_value=0.0,
-        value=1000.0,
+        value=5000.0,
         step=100.0
     )
 
@@ -453,9 +477,9 @@ with col1:
         step=0.1
     )
 
-    st.info(
-        f"Monthly savings contribution: "
-        f"${savings_amount:,.2f}"
+    st.write(
+        f"Monthly Contribution: "
+        f"**${savings_amount:,.2f}**"
     )
 
 
@@ -466,7 +490,7 @@ with col2:
     current_investments = st.number_input(
         "Current Investment Balance ($)",
         min_value=0.0,
-        value=1000.0,
+        value=10000.0,
         step=100.0
     )
 
@@ -478,56 +502,67 @@ with col2:
         step=0.5
     )
 
-    st.info(
-        f"Monthly investment contribution: "
-        f"${investment_amount:,.2f}"
+    st.write(
+        f"Monthly Contribution: "
+        f"**${investment_amount:,.2f}**"
     )
 
 
 # ------------------------------------------
-# MONTHLY GROWTH CALCULATIONS
+# MONTHLY INTEREST / GROWTH RATES
 # ------------------------------------------
 
-# Convert effective annual rates to monthly rates
+# Savings: APY converted to effective monthly rate
 
 monthly_savings_rate = (
     (1 + savings_apy / 100) ** (1 / 12) - 1
 )
 
+# Investments: assumed annual return
+# converted to equivalent monthly rate
+
 monthly_investment_rate = (
     (1 + investment_return / 100) ** (1 / 12) - 1
 )
+
+
+# ------------------------------------------
+# FORECAST CALCULATIONS
+# ------------------------------------------
 
 savings_balance = current_savings
 investment_balance = current_investments
 
 forecast_data = []
 
-# Month 0 = current balances
+# Starting balances (Year 0)
 
 forecast_data.append({
-    "Month": 0,
+    "Year": 0,
     "Savings": savings_balance,
     "Investments": investment_balance,
     "Combined": savings_balance + investment_balance
 })
 
-# Forecast the next 12 months
+# Calculate month-by-month growth
 
-for month in range(1, 13):
+for month in range(1, total_months + 1):
 
-    # Apply monthly growth
+    # Savings interest compounds monthly
     savings_balance *= (1 + monthly_savings_rate)
 
+    # Investment growth applied monthly
     investment_balance *= (1 + monthly_investment_rate)
 
-    # Add monthly contributions
+    # Monthly contributions
     savings_balance += savings_amount
-
     investment_balance += investment_amount
 
+    # Convert months to years
+    current_year = month / 12
+
     forecast_data.append({
-        "Month": month,
+        "Year": current_year,
         "Savings": savings_balance,
         "Investments": investment_balance,
         "Combined": savings_balance + investment_balance
@@ -544,90 +579,146 @@ forecast_df = pd.DataFrame(forecast_data)
 st.subheader("📊 Projected Account Growth")
 
 chart_df = forecast_df.melt(
-    id_vars="Month",
-    value_vars=["Savings", "Investments", "Combined"],
+    id_vars="Year",
+    value_vars=[
+        "Savings",
+        "Investments",
+        "Combined"
+    ],
     var_name="Account",
     value_name="Balance"
 )
 
 chart = (
     alt.Chart(chart_df)
-    .mark_line(point=True, strokeWidth=3)
+    .mark_line(
+        strokeWidth=3
+    )
     .encode(
+
         x=alt.X(
-            "Month:Q",
-            title="Month",
-            scale=alt.Scale(domain=[0, 12]),
-            axis=alt.Axis(tickMinStep=1)
+            "Year:Q",
+            title="Years From Today",
+            scale=alt.Scale(
+                domain=[0, forecast_years]
+            )
         ),
+
         y=alt.Y(
             "Balance:Q",
             title="Projected Balance ($)",
-            axis=alt.Axis(format="$,.0f")
+            axis=alt.Axis(
+                format="$,.0f"
+            )
         ),
+
         color=alt.Color(
             "Account:N",
             title="Account",
             scale=alt.Scale(
-                domain=["Savings", "Investments", "Combined"],
-                range=["#16A34A", "#2563EB", "#9333EA"]
+                domain=[
+                    "Savings",
+                    "Investments",
+                    "Combined"
+                ],
+                range=[
+                    "#16A34A",
+                    "#2563EB",
+                    "#9333EA"
+                ]
             )
         ),
+
         tooltip=[
-            alt.Tooltip("Month:Q", title="Month"),
-            alt.Tooltip("Account:N", title="Account"),
+            alt.Tooltip(
+                "Year:Q",
+                title="Year",
+                format=".1f"
+            ),
+            alt.Tooltip(
+                "Account:N",
+                title="Account"
+            ),
             alt.Tooltip(
                 "Balance:Q",
-                title="Projected Balance",
+                title="Balance",
                 format="$,.2f"
             )
         ]
+
     )
-    .properties(height=400)
+    .properties(
+        height=450
+    )
     .interactive()
 )
 
-st.altair_chart(chart, use_container_width=True)
+st.altair_chart(
+    chart,
+    use_container_width=True
+)
 
 
 # ------------------------------------------
-# FORECAST SUMMARY
+# FINAL RESULTS
 # ------------------------------------------
 
-st.subheader("🎯 Your Projected Results After 12 Months")
+st.subheader(
+    f"🎯 Projected Results After {forecast_years} Years"
+)
 
-final_savings = forecast_df.iloc[-1]["Savings"]
-final_investments = forecast_df.iloc[-1]["Investments"]
+final_savings = savings_balance
+final_investments = investment_balance
 
-final_combined = final_savings + final_investments
+final_combined = (
+    final_savings + final_investments
+)
 
-total_starting_balance = (
-    current_savings + current_investments
+# Total money contributed
+
+total_savings_contributions = (
+    savings_amount * total_months
+)
+
+total_investment_contributions = (
+    investment_amount * total_months
 )
 
 total_contributions = (
-    savings_amount + investment_amount
-) * 12
+    total_savings_contributions
+    + total_investment_contributions
+)
 
-estimated_growth = (
+starting_balance = (
+    current_savings + current_investments
+)
+
+# Growth excluding contributions
+
+total_growth = (
     final_combined
-    - total_starting_balance
+    - starting_balance
     - total_contributions
 )
+
+
+# ------------------------------------------
+# SUMMARY METRICS
+# ------------------------------------------
 
 col1, col2, col3 = st.columns(3)
 
 with col1:
 
     st.metric(
-        "🏦 Projected Savings",
+        "🏦 Savings Balance",
         f"${final_savings:,.2f}"
     )
 
 with col2:
 
     st.metric(
-        "📈 Projected Investments",
+        "📈 Investment Balance",
         f"${final_investments:,.2f}"
     )
 
@@ -641,40 +732,79 @@ with col3:
 
 st.metric(
     "✨ Estimated Interest & Investment Growth",
-    f"${estimated_growth:,.2f}"
+    f"${total_growth:,.2f}"
 )
 
 
 # ------------------------------------------
-# MONTH-BY-MONTH TABLE
+# CONTRIBUTION BREAKDOWN
 # ------------------------------------------
 
-with st.expander("📋 View Month-by-Month Forecast"):
+st.subheader("💵 Where Your Future Money Comes From")
 
-    display_df = forecast_df.copy()
+breakdown_df = pd.DataFrame({
+    "Source": [
+        "Starting Balance",
+        "New Contributions",
+        "Interest & Investment Growth"
+    ],
+    "Amount": [
+        starting_balance,
+        total_contributions,
+        total_growth
+    ]
+})
 
-    display_df["Savings"] = display_df["Savings"].map(
-        "${:,.2f}".format
-    )
+st.dataframe(
+    breakdown_df,
+    use_container_width=True,
+    hide_index=True
+)
 
-    display_df["Investments"] = display_df["Investments"].map(
-        "${:,.2f}".format
-    )
 
-    display_df["Combined"] = display_df["Combined"].map(
-        "${:,.2f}".format
-    )
+# ------------------------------------------
+# YEAR-BY-YEAR TABLE
+# ------------------------------------------
 
-    st.dataframe(
-        display_df,
-        use_container_width=True,
-        hide_index=True
-    )
+st.subheader("📋 Year-by-Year Forecast")
 
+# Select only complete years
+yearly_df = forecast_df.iloc[::12].copy()
+
+yearly_df["Year"] = (
+    yearly_df["Year"].astype(int)
+)
+
+st.dataframe(
+    yearly_df,
+    use_container_width=True,
+    hide_index=True,
+    column_config={
+        "Savings": st.column_config.NumberColumn(
+            "Savings",
+            format="$%.2f"
+        ),
+        "Investments": st.column_config.NumberColumn(
+            "Investments",
+            format="$%.2f"
+        ),
+        "Combined": st.column_config.NumberColumn(
+            "Combined",
+            format="$%.2f"
+        )
+    }
+)
+
+
+# ------------------------------------------
+# DISCLAIMER
+# ------------------------------------------
 
 st.caption(
-    "Forecast assumes constant annual rates, monthly "
-    "compounding, and contributions at the end of each month. "
-    "Actual investment returns will vary. Taxes, fees, and "
-    "withdrawals are not included."
+    "Forecast assumes constant annual rates, "
+    "monthly compounding, and contributions at "
+    "the end of each month. Investment returns "
+    "are hypothetical and not guaranteed. "
+    "Taxes, fees, inflation, and withdrawals "
+    "are excluded."
 )
